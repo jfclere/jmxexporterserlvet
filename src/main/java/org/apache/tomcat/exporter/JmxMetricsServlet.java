@@ -24,13 +24,21 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
+
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import javax.management.Attribute;
+import javax.management.AttributeList;
+import javax.management.InstanceNotFoundException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
 import java.lang.management.OperatingSystemMXBean;
+import javax.management.ReflectionException;
 import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Method;
 import java.util.concurrent.TimeUnit;
+import java.util.Set;
 
 @WebServlet(description = "JMX export webapp", urlPatterns = { "/export" })
 public class JmxMetricsServlet extends HttpServlet {
@@ -56,6 +64,21 @@ public class JmxMetricsServlet extends HttpServlet {
         
         // 4. Expose Operating System Metrics
         exposeOperatingSystemMetrics(writer);
+
+        // 5. Expose tomcat stuff
+        try {
+            MBeanServer mbs = ManagementFactory.getPlatformMBeanServer();
+            // Example MBean Name: Catalina:type=ThreadPool,name="http-nio-8080"
+            queryAndExposeThreadPool(mbs, writer);
+            // Example MBean Name: Catalina:type=GlobalRequestProcessor,name="http-nio-8080"
+            queryAndExposeRequestProcessor(mbs, writer);
+        } catch (Exception e) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            writer.println("Error accessing JMX metrics: " + e.getMessage());
+            e.printStackTrace(writer);
+        }
+
+
         
         writer.println("---");
     }
@@ -108,6 +131,54 @@ public class JmxMetricsServlet extends HttpServlet {
             
         } catch (Exception e) {
             writer.println("# os_cpu_load_process_percent [Metric unavailable on this JVM/OS combination]");
+        }
+    }
+    /**
+     * Queries Tomcat ThreadPool MBeans and writes metrics to the output stream.
+     */
+    private void queryAndExposeThreadPool(MBeanServer mbs, PrintWriter out) throws Exception {
+        ObjectName threadPoolQuery = new ObjectName("Catalina:type=ThreadPool,name=*");
+        Set<ObjectName> threadPools = mbs.queryNames(threadPoolQuery, null);
+
+        String[] attrs = {"maxThreads", "currentThreadCount", "currentThreadsBusy"};
+
+        for (ObjectName on : threadPools) {
+            String poolName = on.getKeyProperty("name").replace("\"", "");
+
+            AttributeList list = mbs.getAttributes(on, attrs);
+            
+            for (Attribute attr : list.asList()) {
+                String metricName = "tomcat_threadpool_" + attr.getName().toLowerCase();
+                String value = attr.getValue().toString();
+                
+                // Format: metric_name{pool="name"} value
+                out.printf("tomcat_threadpool_%s{pool=\"%s\"} %s%n", 
+                           attr.getName().toLowerCase(), poolName, value);
+            }
+        }
+    }
+
+    /**
+     * Queries Tomcat GlobalRequestProcessor MBeans and writes metrics to the output stream.
+     */
+    private void queryAndExposeRequestProcessor(MBeanServer mbs, PrintWriter out) throws Exception {
+        ObjectName processorQuery = new ObjectName("Catalina:type=GlobalRequestProcessor,name=*");
+        Set<ObjectName> processors = mbs.queryNames(processorQuery, null);
+
+        String[] attrs = {"requestCount", "errorCount", "bytesReceived", "bytesSent", "processingTime"};
+
+        for (ObjectName on : processors) {
+            String processorName = on.getKeyProperty("name").replace("\"", "");
+
+            AttributeList list = mbs.getAttributes(on, attrs);
+            
+            for (Attribute attr : list.asList()) {
+                String value = attr.getValue().toString();
+                
+                // Format: tomcat_requests_total{processor="name", metric="requestCount"} value
+                out.printf("tomcat_request_processor_%s{processor=\"%s\"} %s%n", 
+                           attr.getName().toLowerCase(), processorName, value);
+            }
         }
     }
 }
