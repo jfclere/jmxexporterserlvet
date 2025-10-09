@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  #labels:
+  #  serviceMonitorSelector: prometheus
+  name: jmxservicemonitor
+spec:
+  endpoints:
+  - interval: 30s
+    targetPort: 8080
+    path: /exporter-1.0/export
+  selector:
+    matchLabels:
+      serviceMonitorSelector: prometheus
