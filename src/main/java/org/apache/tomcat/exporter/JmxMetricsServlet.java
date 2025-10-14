@@ -47,20 +47,23 @@ public class JmxMetricsServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        // Trace
+        System.out.println("JmxMetricsServlet got request");
+
         // 1. Set the response content type to plain text
         response.setContentType("text/plain; charset=UTF-8");
         response.setStatus(HttpServletResponse.SC_OK);
         PrintWriter writer = response.getWriter();
 
-        writer.println("# JVM Metrics Exposed via Servlet");
-        writer.println("# Timestamp: " + System.currentTimeMillis());
-        writer.println("---");
+        // writer.println("# JVM Metrics Exposed via Servlet");
+        // writer.println("# TYPE timestamp counter");
+        // writer.println("timestamp " + System.currentTimeMillis() + ".0");
 
         // 2. Expose JVM Memory Metrics
-        exposeMemoryMetrics(writer);
+        // exposeMemoryMetrics(writer);
 
         // 3. Expose Threading Metrics
-        exposeThreadingMetrics(writer);
+        // exposeThreadingMetrics(writer);
         
         // 4. Expose Operating System Metrics
         exposeOperatingSystemMetrics(writer);
@@ -80,7 +83,6 @@ public class JmxMetricsServlet extends HttpServlet {
 
 
         
-        writer.println("---");
     }
 
     // --- Metrics Exposure Methods ---
@@ -112,8 +114,10 @@ public class JmxMetricsServlet extends HttpServlet {
     private void exposeOperatingSystemMetrics(PrintWriter writer) {
         OperatingSystemMXBean osBean = ManagementFactory.getOperatingSystemMXBean();
 
-        writer.println("# OS Information");
-        writer.println("os_available_processors " + osBean.getAvailableProcessors());
+        // writer.println("# OS Information");
+        writer.println("# TYPE os_available_processors counter");
+        writer.println("os_available_processors " + osBean.getAvailableProcessors() + ".0");
+        writer.println("# TYPE os_available_processors gauge");
         writer.println("os_system_load_average " + osBean.getSystemLoadAverage());
         
         // Use reflection for sun.management methods (more common on Linux/modern JVMs)
@@ -126,11 +130,13 @@ public class JmxMetricsServlet extends HttpServlet {
             Method getSystemCpuLoad = osBean.getClass().getMethod("getSystemCpuLoad");
             double systemCpuLoad = (double) getSystemCpuLoad.invoke(osBean);
             
+            writer.println("# TYPE os_cpu_load_process_percent gauge");
             writer.printf("os_cpu_load_process_percent %.4f\n", processCpuLoad * 100);
+            writer.println("# TYPE os_cpu_load_system_percent gauge");
             writer.printf("os_cpu_load_system_percent %.4f\n", systemCpuLoad * 100);
             
         } catch (Exception e) {
-            writer.println("# os_cpu_load_process_percent [Metric unavailable on this JVM/OS combination]");
+            // writer.println("# os_cpu_load_process_percent [Metric unavailable on this JVM/OS combination]");
         }
     }
     /**
@@ -150,6 +156,7 @@ public class JmxMetricsServlet extends HttpServlet {
             for (Attribute attr : list.asList()) {
                 String metricName = "tomcat_threadpool_" + attr.getName().toLowerCase();
                 String value = attr.getValue().toString();
+                value = value + ".0";
                 
                 // Format: metric_name{pool="name"} value
                 out.printf("tomcat_threadpool_%s{pool=\"%s\"} %s%n", 
@@ -174,6 +181,7 @@ public class JmxMetricsServlet extends HttpServlet {
             
             for (Attribute attr : list.asList()) {
                 String value = attr.getValue().toString();
+                value = value + ".0";
                 
                 // Format: tomcat_requests_total{processor="name", metric="requestCount"} value
                 out.printf("tomcat_request_processor_%s{processor=\"%s\"} %s%n", 

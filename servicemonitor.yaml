@@ -4,10 +4,12 @@ metadata:
   #labels:
   #  serviceMonitorSelector: prometheus
   name: jmxservicemonitor
+  labels:
+    release: prometheus-stack
 spec:
   endpoints:
-  - interval: 30s
-    targetPort: 8080
+  - port: web
+    interval: 30s
     path: /exporter-1.0/export
   selector:
     matchLabels:

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: jmxservicemonitor
+  labels:
+    serviceMonitorSelector: prometheus
+spec:
+  selector:
+    serviceMonitorSelector: prometheus
+  ports:
+  - name: web
+    port: 8080
