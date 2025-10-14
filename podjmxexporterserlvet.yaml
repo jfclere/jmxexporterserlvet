@@ -6,8 +6,8 @@ metadata:
     serviceMonitorSelector: prometheus
 spec:
   securityContext:
-    runAsUser: 1000
-    runAsGroup: 3000
+    runAsUser: 1024
+    runAsGroup: 1024
     fsGroup: 2000
     runAsNonRoot: true
   containers:
