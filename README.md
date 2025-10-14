@@ -24,3 +24,10 @@ tomcat_threadpool_maxthreads{pool="http-nio-8080"} 200.0
 ```
 Result: [Here on OpenShift](monitor.png)
 
+# To use:
+```
+mvn install
+podman build -f Dockerfile . -t  quay.io/${USER}/jmxexporterserlvet
+podman push quay.io/${USER}/jmxexporterserlvet
+```
+Note the base image used is https://quay.io/repository/rhn_engineering_jclere/tomcat10 for the moment.
